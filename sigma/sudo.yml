@@ -1,0 +1,18 @@
+title: SentinelLog Sudo Command Observed
+name: sentinellog_sudo
+id: 79f971a5-9759-4d62-9b05-39f756762800
+status: experimental
+description: Sudo logged execution of a command.
+logsource:
+    product: linux
+    service: auth
+detection:
+    selection:
+        event_type: sudo
+    condition: selection
+tags:
+    - attack.privilege-escalation
+    - attack.t1548.003
+falsepositives:
+    - Routine system administration
+level: low

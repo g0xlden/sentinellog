@@ -44,3 +44,11 @@ def test_pages_demo_build_includes_auth_findings_and_all_audit_checks(tmp_path, 
     assert len(rows) == table.count('href="https://attack.mitre.org/techniques/') == 12
     assert "T1021.004</a> · SSH" in table
     assert "Could not query the mount covering /tmp" in table
+
+    assert 'href="navigator-layer.json" download' in report
+    assert 'src="navigator.png"' in report
+    assert (output / "navigator.png").read_bytes() == (ROOT / "docs/navigator.png").read_bytes()
+    layer = json.loads((output / "navigator-layer.json").read_text(encoding="utf-8"))
+    assert {item["techniqueID"]: item["score"] for item in layer["techniques"]} == {
+        "T1078": 1, "T1110.001": 2, "T1136.001": 1, "T1548.003": 1,
+    }

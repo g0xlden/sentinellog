@@ -17,7 +17,7 @@ pipx install --python python3.11 .
 sentinel --help
 ```
 
-Use `sentinel logs` to investigate an export, `sentinel audit` to check the local host, or `sentinel report` to create an HTML, JSON, or Markdown report.
+Use `sentinel logs` to investigate an export, `sentinel audit` to check the local host, or `sentinel report` to create an HTML, JSON, Markdown, or ATT&CK Navigator report.
 
 ## Analyze logs
 
@@ -77,9 +77,12 @@ Checks are CIS-style indicators, not a compliance certificate. SSH settings repr
 sentinel report --html --file samples/auth.log --output report.html
 sentinel report --json --file samples/auth.log --output report.json
 sentinel report --md --audit --output audit.md
+sentinel report --navigator --file samples/auth.log --output layer.json
 ```
 
 Open `report.html` directly in a browser. The tables and counts work offline; the charts load Chart.js from a CDN. Without `--file`, it audits the local host; add `--audit` to combine both inputs. JSON reports include raw log lines and may contain sensitive data. The public demo uses only synthetic inputs.
+
+To view `layer.json`, choose **Open Existing Layer → Upload from local** in [ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/). Each Enterprise ATT&CK technique is scored by its number of findings, not by severity. The layer contains counts and finding titles, not raw logs, usernames, or IP addresses. Audit findings are contextual mappings, not evidence of an attack.
 
 Without `--output`, the report is written to stdout. Regular output files are created or atomically replaced with owner-only permissions (`0600`). Existing destinations such as named pipes and `/dev/null` are written to without changing their permissions. Pipes and sockets must be owned by the user running SentinelLog. Shell redirection is not covered.
 
@@ -114,6 +117,20 @@ Audit mappings show techniques a weakness can facilitate; they do not assert mal
 | Extra UID 0 or empty password fields | T1078.003 — Local Accounts |
 | Executable /tmp mount | T1059.004 — Unix Shell |
 
+## Sigma rules
+
+[Sigma](https://sigmahq.io/) is a YAML format for sharing detection logic independently of a SIEM's query language. The [Sigma rules](sigma/) mirror the four default log detections and their ATT&CK tags; the SentinelLog CLI still uses its Python detectors and packaged thresholds. The Sigma rules expect normalized SentinelLog-style fields (`event_type`, and for SSH, `host`, `src_ip`, and `user`). Normalize or map your ingested fields and values before running the queries; these rules don't match raw syslog or journal JSON directly.
+
+To convert the sudo rule, for example, install [sigma-cli](https://github.com/SigmaHQ/sigma-cli) and its Splunk backend:
+
+```bash
+pipx install sigma-cli
+sigma plugin install splunk
+sigma convert -t splunk sigma/sudo.yml
+```
+
+This prints a query for the normalized `event_type` field; it doesn't require a Splunk account. For `sigma/ssh.yml`, choose a backend that supports count and chained ordered correlations. Check its time-window and alert grouping behavior: the portable rules don't guarantee SentinelLog's exact sliding-window deduplication or the failure reset after each success. CI uses pySigma to parse the rules, resolve correlation references, and check their ATT&CK IDs against the sample detections.
+
 ## Develop and publish the demo
 
 ```bash
@@ -125,7 +142,7 @@ pytest --cov=sentinellog.parsers --cov-report=term-missing --cov-fail-under=80
 sh samples/build_demo.sh
 ```
 
-Open `site/index.html` to preview the demo. It combines synthetic authentication logs with all 12 checks against the staged [Ubuntu sample root](samples/rootfs). The build applies the fixture's file modes to a temporary copy and uses synthetic command outputs for host-dependent checks. It does not audit the runner or need root. The `/tmp` check skips because the fixture has an `fstab` entry but no live mount result.
+Open `site/index.html` to preview the demo. It combines synthetic authentication logs with all 12 checks against the staged [Ubuntu sample root](samples/rootfs), and includes a Navigator screenshot and downloadable layer for the synthetic log findings. The build applies the fixture's file modes to a temporary copy and uses synthetic command outputs for host-dependent checks. It does not audit the runner or need root. The `/tmp` check skips because the fixture has an `fstab` entry but no live mount result.
 
 GitHub Actions runs lint and tests on Ubuntu 22.04 and 24.04, builds a wheel and source distribution, scans Git history with Gitleaks, and analyzes Python with CodeQL. Dependabot checks Python dependencies and Actions references weekly.
 

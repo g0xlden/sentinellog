@@ -1,5 +1,5 @@
 from pathlib import Path
-from shutil import copytree
+from shutil import copyfile, copytree
 from tempfile import TemporaryDirectory
 
 from sentinellog.audit import audit
@@ -40,6 +40,13 @@ def build_demo(samples: Path, output: Path) -> None:
     content = render(
         "html", events, findings + audit_findings, checks, ignored,
         source_label="Synthetic authentication logs and a staged Ubuntu audit fixture.",
+        navigator_preview=True,
     )
     output.write_text(content + "\n", encoding="utf-8")
     output.chmod(0o644)
+    layer = output.with_name("navigator-layer.json")
+    layer.write_text(render("navigator", events, findings, [], ignored) + "\n", encoding="utf-8")
+    layer.chmod(0o644)
+    screenshot = output.with_name("navigator.png")
+    copyfile(samples.parent / "docs/navigator.png", screenshot)
+    screenshot.chmod(0o644)
