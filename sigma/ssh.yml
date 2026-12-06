@@ -1,0 +1,83 @@
+title: SentinelLog SSH Authentication Failure
+name: sentinellog_ssh_failure
+id: 2618e25b-3bd4-4fdc-a78c-409205e5b56a
+status: experimental
+logsource:
+    product: linux
+    service: auth
+detection:
+    selection:
+        event_type: ssh_failure
+    condition: selection
+---
+title: SentinelLog Successful SSH Authentication
+name: sentinellog_ssh_success
+id: 8a93c027-7c18-4982-9172-ceae75804ad4
+status: experimental
+logsource:
+    product: linux
+    service: auth
+detection:
+    selection:
+        event_type: ssh_success
+    condition: selection
+---
+title: SentinelLog SSH Brute Force
+name: sentinellog_ssh_brute_force
+id: b0d7363e-97c7-4c16-8ddb-cda11fc4076c
+status: experimental
+description: At least five failed SSH authentications from one source IP in five minutes.
+correlation:
+    type: event_count
+    rules:
+        - sentinellog_ssh_failure
+    group-by:
+        - src_ip
+    timespan: 5m
+    condition:
+        gte: 5
+tags:
+    - attack.credential-access
+    - attack.t1110.001
+falsepositives:
+    - Repeated login mistakes behind a shared IP
+level: high
+---
+title: SentinelLog Repeated SSH Failures for an Account
+name: sentinellog_ssh_account_failures
+id: 2f60ec2d-5bcf-4658-8fc2-94a69ab0db6f
+status: experimental
+correlation:
+    type: event_count
+    rules:
+        - sentinellog_ssh_failure
+    group-by:
+        - host
+        - src_ip
+        - user
+    timespan: 5m
+    condition:
+        gte: 3
+---
+title: SentinelLog SSH Login After Failures
+name: sentinellog_ssh_success_after_failures
+id: c67005dc-a754-4eb1-91e7-52fef7b955d8
+status: experimental
+description: Successful SSH authentication after a cluster of three failures for the same host, source IP and user.
+correlation:
+    type: temporal_ordered
+    rules:
+        - sentinellog_ssh_account_failures
+        - sentinellog_ssh_success
+    group-by:
+        - host
+        - src_ip
+        - user
+    timespan: 5m
+    condition:
+        gte: 2
+tags:
+    - attack.t1078
+falsepositives:
+    - A legitimate user correcting an authentication error
+level: critical

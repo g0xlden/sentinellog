@@ -65,8 +65,32 @@ Para agregar una **regla nueva**, definí sus claves y valores en el YAML del pa
 
 El comando `report` comparte los mismos hallazgos. Su HTML no necesita servidor: el contenido estático funciona sin conexión y los gráficos usan Chart.js por CDN.
 
+## De Sigma a una consulta para un SIEM
+
+[Sigma](https://sigmahq.io/) describe detecciones en YAML sin atarlas al lenguaje de consulta de un SIEM. En [`sigma/`](sigma/) están las cuatro detecciones de logs con sus etiquetas ATT&CK. No son el `rules.yaml` del CLI: Sigma espera eventos ya normalizados, con `event_type` y, para SSH, `host`, `src_ip` y `user`. Si tu SIEM usa otros nombres o valores, adaptá el pipeline de ingestión o de conversión; las reglas no leen syslog ni el JSON crudo del journal.
+
+Para traducir la regla de sudo a una consulta de Splunk sin instalar un SIEM:
+
+```bash
+pipx install sigma-cli
+sigma plugin install splunk
+sigma convert -t splunk sigma/sudo.yml
+```
+
+`sigma-cli` usa pySigma para interpretar la regla y un backend para generar la consulta. En SSH, una correlación cuenta cinco fallos por IP en cinco minutos; otra busca una secuencia de al menos tres fallos y un éxito para el mismo host, IP y usuario. No todos los backends soportan correlaciones encadenadas; aun cuando las soportan, verificá si agrupan por ventanas fijas o deslizantes y si reinician el conteo tras un éxito. CI comprueba que pySigma lea las reglas, resuelva sus referencias y que las etiquetas coincidan con los hallazgos de la muestra.
+
+## Ver hallazgos en ATT&CK Navigator
+
+```bash
+sentinel report --navigator --file samples/auth.log --output layer.json
+```
+
+En [ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/), elegí **Open Existing Layer → Upload from local** y abrí `layer.json`. El puntaje es la cantidad de hallazgos por técnica, no su gravedad: la muestra marca cinco hallazgos en cuatro técnicas. El export no contiene líneas crudas, IPs ni usuarios. Si incluís la auditoría, sus hallazgos indican qué técnicas podría facilitar una configuración débil, no que se hayan ejecutado.
+
 ## Cómo se construye la demo de Pages
 
 `samples/build_demo.sh` combina `samples/auth.log` con los 12 controles sobre una copia temporal de `samples/rootfs`. El script aplica los permisos de la muestra en esa copia porque Git no conserva bits como SUID, ni permisos de escritura para otros. La auditoría lee archivos de la copia y usa salidas sintéticas de comandos para representar la configuración efectiva de SSH, nftables y APT; no ejecuta esos comandos en el host de CI ni requiere root.
 
 La tabla muestra la severidad, técnica MITRE y motivo de cada estado; el gráfico resume 7 aprobados, 4 fallos y 1 omitido. El control de `/tmp` queda en `skip`: el archivo `fstab` muestra la configuración prevista, pero sin una salida de `findmnt` no se sabe cómo está montado en ejecución.
+
+La demo incluye una captura de Navigator y genera una capa descargable con los hallazgos de autenticación de la muestra (sin los controles de auditoría).

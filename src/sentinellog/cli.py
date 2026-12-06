@@ -152,6 +152,9 @@ def report(
     html: Annotated[bool, typer.Option("--html", help="Generate standalone HTML.")] = False,
     json: Annotated[bool, typer.Option("--json", help="Generate JSON.")] = False,
     md: Annotated[bool, typer.Option("--md", help="Generate Markdown.")] = False,
+    navigator: Annotated[
+        bool, typer.Option("--navigator", help="Generate a MITRE ATT&CK Navigator layer."),
+    ] = False,
     file: Annotated[Path | None, typer.Option(help="Include findings from this log.")] = None,
     format: Annotated[LogFormat, typer.Option(help="Input log format.")] = LogFormat.AUTO,
     rules: Annotated[Path | None, typer.Option(help="YAML rule overrides.")] = None,
@@ -160,9 +163,14 @@ def report(
     output: Annotated[Path | None, typer.Option(help="Write to this path instead of stdout.")] = None,
 ) -> None:
     """Render a log and/or local audit report; defaults to auditing the local host."""
-    if sum((html, json, md)) != 1 or (file is None and (rules or format != LogFormat.AUTO)):
-        typer.echo("Provide one of --html, --json or --md; --rules and --format require --file.",
-                   err=True)
+    formats = [name for name, selected in (
+        ("html", html), ("json", json), ("md", md), ("navigator", navigator),
+    ) if selected]
+    if len(formats) != 1 or (file is None and (rules or format != LogFormat.AUTO)):
+        typer.echo(
+            "Provide one of --html, --json, --md or --navigator; "
+            "--rules and --format require --file.", err=True,
+        )
         raise typer.Exit(3)
     if strict and file is not None and not include_audit:
         typer.echo("Error: --strict requires an audit; add --audit with --file.", err=True)
@@ -182,7 +190,7 @@ def report(
     if include_audit or not file:
         checks, audit_findings = run_audit()
         findings.extend(audit_findings)
-    content = render("html" if html else "json" if json else "md", events, findings, checks, ignored)
+    content = render(formats[0], events, findings, checks, ignored)
     try:
         if output:
             _write_report(output, content)

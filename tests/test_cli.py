@@ -54,6 +54,38 @@ def test_report_formats(flags, marker, tmp_path):
         assert parsed["ignored_lines"] == 0
 
 
+def test_navigator_report_counts_findings_by_technique(tmp_path):
+    output = tmp_path / "layer.json"
+    result = runner.invoke(app, [
+        "report", "--navigator", "--file", str(ROOT / "samples/auth.log"), "--output", str(output),
+    ])
+    assert result.exit_code == 2
+    assert S_IMODE(output.stat().st_mode) == 0o600
+    layer = json.loads(output.read_text())
+    assert layer["domain"] == "enterprise-attack"
+    assert layer["versions"]["layer"] == "4.5"
+    assert {entry["techniqueID"]: entry["score"] for entry in layer["techniques"]} == {
+        "T1078": 1, "T1110.001": 2, "T1136.001": 1, "T1548.003": 1,
+    }
+    brute_force = next(entry for entry in layer["techniques"] if entry["techniqueID"] == "T1110.001")
+    assert brute_force["comment"] == "SSH brute force: 2"
+    assert brute_force["metadata"] == [{"name": "Findings", "value": "2"}]
+    assert layer["gradient"]["maxValue"] == 2
+    assert "192.0.2.55" not in output.read_text()
+
+
+def test_navigator_report_supports_empty_layer_and_excludes_other_formats(tmp_path):
+    log = tmp_path / "empty.log"
+    log.touch()
+    args = ["report", "--navigator", "--file", str(log)]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0
+    layer = json.loads(result.stdout)
+    assert layer["techniques"] == []
+    assert layer["gradient"]["maxValue"] > layer["gradient"]["minValue"]
+    assert runner.invoke(app, [*args, "--json"]).exit_code == 3
+
+
 def test_report_restricts_and_replaces_existing_output(tmp_path):
     output = tmp_path / "report.json"
     output.write_text("previous contents" * 1000)

@@ -1,0 +1,18 @@
+title: SentinelLog Local User Created
+name: sentinellog_user_created
+id: 98c3d89f-12ef-4f0f-ad0b-449d37f65b4a
+status: experimental
+description: Useradd or adduser logged local account creation.
+logsource:
+    product: linux
+    service: auth
+detection:
+    selection:
+        event_type: user_created
+    condition: selection
+tags:
+    - attack.persistence
+    - attack.t1136.001
+falsepositives:
+    - Authorized account provisioning
+level: medium
