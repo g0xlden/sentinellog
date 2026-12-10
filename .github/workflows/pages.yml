@@ -23,7 +23,7 @@ jobs:
       - run: python -m pip install .
       - name: Build demo from synthetic logs and Ubuntu audit fixtures
         run: sh samples/build_demo.sh
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
   deploy:
